@@ -1,0 +1,15 @@
+.git
+.github
+.gitignore
+.pytest_cache
+__pycache__
+**/__pycache__
+data
+config.yaml
+.env*
+*.sqlite*
+*.db
+*.csv
+*.xlsx
+*.xlsm
+chrome-profile

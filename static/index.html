@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123c2d"><title>Orchard Weather Hub</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="hero"><div><p id="stationMeta" class="eyebrow">Stație meteo</p><h1 id="stationName">Livada</h1><p id="updated">Se încarcă…</p></div><div id="status" class="status">—</div></header>
+<main>
+  <section id="staleBanner" class="banner hidden"></section>
+  <section><div class="section-title"><h2>Acum în livadă</h2><button id="syncBtn" class="ghost">Actualizează</button></div><div id="latest" class="grid cards-3"></div></section>
+  <section><h2>Apă: precipitații și ET0</h2><div id="balances" class="grid cards-3"></div></section>
+  <section><div class="section-title"><h2>Sol · Watermark</h2><span class="tag">kPa · mai mare = mai uscat</span></div><div id="watermarks" class="grid cards-3"></div></section>
+  <section><h2>Avertizări și interpretare</h2><div id="warnings"></div><article class="interpretation"><strong>Interpretare pe reguli</strong><p id="interpretation">—</p><small>Pragurile sunt neconfirmate până la aprobarea fermei. AI-ul nu decide avertizările.</small></article></section>
+  <section><div class="section-title"><h2>Istoric cu goluri vizibile</h2><div class="segmented"><button data-days="7" class="active">7 zile</button><button data-days="30">30 zile</button></div></div>
+    <div class="chart-card"><h3>Temperatură, umiditate și vânt</h3><div class="chart-wrap"><canvas id="weatherChart"></canvas></div></div>
+    <div class="chart-card"><h3>Ploaie și ET0</h3><div class="chart-wrap"><canvas id="waterChart"></canvas></div></div>
+    <div class="chart-card"><h3>Tensiunea apei în sol</h3><div class="chart-wrap"><canvas id="soilChart"></canvas></div></div>
+    <p id="gapInfo" class="muted"></p>
+  </section>
+  <details id="importDetails"><summary>Import manual CSV/XLSX</summary><form id="importForm"><input id="file" type="file" accept=".csv,.xlsx,.xlsm" required><button>Importă</button><output id="importResult"></output></form></details>
+</main>
+<footer>Date brute FieldClimate · Lipsurile nu sunt interpolate · <span id="stationTimezone">fus orar configurat</span></footer>
+<script src="/static/chart.umd.min.js"></script><script src="/static/app.js"></script>
+</body></html>

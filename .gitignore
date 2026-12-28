@@ -1,0 +1,38 @@
+# Runtime data and private configuration
+/data/
+config.yaml
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.csv
+*.xlsx
+*.xlsm
+*.json.gz
+
+# Credentials and browser state
+credentials/
+secrets/
+*cookie*
+*token*
+chrome-profile/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Local logs
+*.log

@@ -1,0 +1,44 @@
+station:
+  id: "CHANGE_ME"
+  name: "My Orchard"
+  device_type: "iMetos 3.3"
+  timezone: "Europe/Bucharest"
+
+storage:
+  sqlite_path: "data/orchard_weather.sqlite3"
+  raw_response_dir: "data/raw-responses"
+
+collection:
+  preferred_source: "browser_session"
+  poll_minutes: 15
+  overlap_hours: 24
+  initial_lookback_hours: 48
+  stale_after_minutes: 120
+  expected_raw_interval_minutes: 15
+  gap_after_minutes: 45
+  browser:
+    cdp_url: "http://127.0.0.1:9222"
+    page_url: "https://www.fieldclimate.com/station/CHANGE_ME/data"
+    target_url_contains: "fieldclimate.com/station/CHANGE_ME"
+  official_api:
+    base_url: "https://api.fieldclimate.com/v2"
+    public_key_env: "FIELDCLIMATE_PUBLIC_KEY"
+    private_key_env: "FIELDCLIMATE_PRIVATE_KEY"
+
+hybrid:
+  cloud_ingest_url: null
+  ingest_token_env: "ORCHARD_INGEST_TOKEN"
+  outbox_dir: "data/outbox"
+  timeout_seconds: 45
+
+thresholds:
+  status: "unconfirmed"
+  note_ro: "Praguri provizorii; necesită aprobarea fermei."
+  frost_temperature_c: 1.0
+  heat_temperature_c: 35.0
+  leaf_wetness_minutes_3h: 60
+  dry_soil_watermark_kpa: 70.0
+
+interpretation:
+  ai_reword_enabled: false
+  maximum_sentences: 3

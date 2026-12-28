@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m compileall -q orchard_dashboard
+      - run: python -m pytest -q
+      - name: Ensure runtime/private files are not tracked
+        run: |
+          test ! -e config.yaml
+          test ! -d data
+          ! git ls-files | grep -E '(^|/)(\.env|.*\.sqlite3?|.*\.db|.*\.csv|.*\.xlsx)$'
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: orchard-weather-hub:test

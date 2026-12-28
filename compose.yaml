@@ -1,0 +1,21 @@
+services:
+  dashboard:
+    build: .
+    restart: unless-stopped
+    environment:
+      ORCHARD_STATION_ID: ${ORCHARD_STATION_ID:?Set ORCHARD_STATION_ID}
+      ORCHARD_STATION_NAME: ${ORCHARD_STATION_NAME:-My Orchard}
+      ORCHARD_STATION_TIMEZONE: ${ORCHARD_STATION_TIMEZONE:-Europe/Bucharest}
+      ORCHARD_INGEST_TOKEN: ${ORCHARD_INGEST_TOKEN:?Set a strong random ingest token}
+    ports:
+      - "127.0.0.1:${ORCHARD_PORT:-8765}:8765"
+    volumes:
+      - orchard-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  orchard-data:
