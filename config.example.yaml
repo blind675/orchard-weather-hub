@@ -10,10 +10,10 @@ storage:
 
 collection:
   preferred_source: "browser_session"
-  poll_minutes: 15
+  poll_minutes: 180
   overlap_hours: 24
   initial_lookback_hours: 48
-  stale_after_minutes: 120
+  stale_after_minutes: 240
   expected_raw_interval_minutes: 15
   gap_after_minutes: 45
   browser:

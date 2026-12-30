@@ -21,6 +21,17 @@ def obs(name,value,when,agg="avg",key=None,unit="°C"):
 def config(stale=120):
  return {"station":STATION,"collection":{"stale_after_minutes":stale},"thresholds":{"frost_temperature_c":1.0,"heat_temperature_c":35.0,"leaf_wetness_minutes_3h":60,"dry_soil_watermark_kpa":70,"status":"unconfirmed"}}
 
+def test_farmer_summary(tmp_path):
+ db=connect(tmp_path/'farm.db'); upsert_station(db,STATION)
+ now=datetime.now(timezone.utc); recent=now-timedelta(hours=3)
+ insert_observations(db,[obs('HC Air temperature',3.18,recent),obs('HC Relative humidity',100,recent,unit='%')]+[obs(f'Watermark {n}',11,recent,unit='kPa') for n in (1,2,3)])
+ text=dashboard_snapshot(db,config(240))['interpretation']
+ assert '3,2 °C' in text and 'condens' in text and 'kPa' in text and '24 de ore' not in text
+ assert 'condens' not in dashboard_snapshot(db,config(120))['interpretation']
+ insert_observations(db,[obs('Wind speed',1,now,unit='m/s')])
+ assert 'condens' not in dashboard_snapshot(db,config(120))['interpretation']
+
+
 def test_export_header():
  assert parse_export_header("Watermark 1 [kPa] | avg | ch 10003")==('Watermark 1','kPa','avg','ch:10003:Watermark 1')
  assert parse_export_header("ET0 [mm] | derived hourly")==('ET0','mm','derived_hourly','derived:ET0')

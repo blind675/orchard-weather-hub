@@ -2,12 +2,20 @@ from __future__ import annotations
 
 import json
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from ..datasource import DataSource
 from ..models import SourceBatch
 from ..normalize import parse_live_payload
+
+
+def station_bound(instant: datetime, zone: str) -> int:
+    # The browser grid uses station wall-clock fields encoded as epoch seconds.
+    if instant.utcoffset() is None:
+        raise ValueError('Expected an aware datetime')
+    return int(instant.astimezone(ZoneInfo(zone)).replace(tzinfo=timezone.utc).timestamp())
 
 
 class BrowserSessionApi(DataSource):
@@ -28,7 +36,7 @@ class BrowserSessionApi(DataSource):
         if start is None or end is None:
             raise ValueError("BrowserSessionApi necesită start și end.")
         endpoint = (f"https://api.fieldclimate.com/v2/fc/{self.station_id}/raw/"
-                    f"from/{int(start.timestamp())}/to/{int(end.timestamp())}")
+                    f"from/{station_bound(start,self.timezone_name)}/to/{station_bound(end,self.timezone_name)}")
         process = subprocess.run(
             ["node", str(self.script_path), self.cdp_url, self.target_url_contains, endpoint, self.page_url],
             capture_output=True, text=True, timeout=90, check=False,

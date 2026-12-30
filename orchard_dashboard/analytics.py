@@ -32,10 +32,10 @@ def watermark_status(db, station_id: str) -> list[dict[str,Any]]:
             result.append({"name":name,"value":None,"trend":"necunoscut","delta_24h":None});continue
         target=datetime.fromisoformat(latest["timestamp_utc"])-timedelta(hours=24)
         earlier=db.execute("""SELECT value FROM measurements WHERE station_id=? AND sensor_name=?
-            AND aggregation='avg' AND timestamp_utc<=? ORDER BY timestamp_utc DESC LIMIT 1""",
-            (station_id,name,_iso(target))).fetchone()
+            AND aggregation='avg' AND timestamp_utc BETWEEN ? AND ? ORDER BY timestamp_utc DESC LIMIT 1""",
+            (station_id,name,_iso(target-timedelta(minutes=15)),_iso(target))).fetchone()
         delta=round(latest["value"]-earlier["value"],1) if earlier else None
-        trend="stabil"
+        trend="stabil" if delta is not None else "necunoscut"
         if delta is not None and delta>=2: trend="mai uscat"
         elif delta is not None and delta<=-2: trend="mai umed"
         result.append({"name":name,"value":latest["value"],"unit":latest["unit"],
@@ -73,18 +73,43 @@ def evaluate_rules(db, config: dict, latest: dict[str,dict|None], watermarks: li
     return warnings
 
 
-def interpretation(warnings: list[dict], balances: dict) -> str:
-    if warnings and warnings[0]["code"]=="stale":
-        return "Datele sunt prea vechi pentru o interpretare agronomică sigură. Verificați comunicația stației înainte de a lua o decizie."
-    if warnings:
-        first=" ".join(x["message"] for x in warnings[:2])
+def interpretation(warnings, latest, soil, thresholds):
+    codes = {w['code'] for w in warnings}
+    if 'stale' in codes:
+        return 'Lipsesc măsurători recente. Verifică ultima sincronizare înainte de a lua o decizie.'
+    def ro(x):
+        return f'{x:.1f}'.removesuffix('.0').replace('.', ',')
+    notes = []
+    temp, rh = latest.get('temperature'), latest.get('humidity')
+    if temp:
+        t = temp['value']
+        if 'frost' in codes:
+            action = 'Verifică temperatura în zonele joase și la nivelul mugurilor, mai ales în perioada de înflorire.'
+        elif 'heat' in codes:
+            action = 'Verifică dacă frunzele se ofilesc și compară cu umiditatea din zona rădăcinilor.'
+        else:
+            action = f"Pragul provizoriu de îngheț este de {ro(thresholds['frost_temperature_c'])} °C. Înainte de noapte, verifică minima prognozată." if t <= 5 else 'Temperatura se află între pragurile provizorii de frig și căldură.'
+        notes.append(f'Temperatură: {ro(t)} °C. {action}')
     else:
-        first="Nu există avertizări active pe baza pragurilor provizorii configurate."
-    seven=balances.get("7d",{})
-    if seven.get("rain") is not None and seven.get("et0") is not None:
-        second=f"În ultimele 7 zile, bilanțul precipitații minus ET0 este {seven['balance']:+.1f} mm."
-    else: second="Bilanțul hidric nu poate fi calculat complet din datele disponibile."
-    return f"{first} {second}"
+        notes.append('Lipsește temperatura recentă. Riscul de îngheț nu poate fi evaluat.')
+    if 'leaf_wetness' in codes:
+        notes.append('Frunze: senzorul a înregistrat umezeală prelungită. Verifică dacă frunzele din interiorul coroanei s-au uscat.')
+    elif rh and rh['value'] >= 95:
+        notes.append(f"Aer: la {ro(rh['value'])}% umiditate relativă poate apărea condens. Verifică dacă frunzele sunt ude înainte de tratamente; umiditatea aerului nu confirmă o infecție.")
+    if 'dry_soil' in codes:
+        notes.append('Sol: cel puțin o sondă indică o tensiune ridicată. Verifică solul lângă acea sondă și la adâncimea rădăcinilor înainte de irigare.')
+    elif len(soil) == 3:
+        values = [x['value'] for x in soil]
+        trend = ''
+        if all(x['delta_24h'] is not None for x in soil):
+            if all(x['trend'] == 'stabil' for x in soil):
+                trend = ' Valorile sunt apropiate de cele de acum 24 de ore.'
+            elif all(x['trend'] == 'mai uscat' for x in soil):
+                trend = ' Toate cele trei sonde indică o uscare față de acum 24 de ore.'
+        notes.append(f'Sol: cele trei sonde indică {ro(min(values))}–{ro(max(values))} kPa.{trend} O valoare mai mare înseamnă că rădăcinile extrag apa mai greu. Verifică și solul din jurul rădăcinilor înainte de irigare.')
+    else:
+        notes.append('Sol: lipsesc citiri recente de la unele sonde. Verifică umiditatea direct în zona rădăcinilor.')
+    return '\n\n'.join(notes)
 
 
 def chart_series(db, station_id: str, days: int) -> dict:
@@ -129,11 +154,17 @@ def dashboard_snapshot(db,config:dict)->dict:
         rain=period_sum(db,sid,"Precipitation","sum",hours);et0=period_sum(db,sid,"ET0","derived_hourly",hours)
         balances[label]={"rain":rain,"et0":et0,"balance":round(rain-et0,2) if rain is not None and et0 is not None else None}
     watermarks=watermark_status(db,sid)
-    warnings=evaluate_rules(db,config,latest,watermarks)
+    now = datetime.now(timezone.utc)
+    limit = timedelta(minutes=int(config['collection']['stale_after_minutes']))
+    def fresh(row):
+        return row and row.get('timestamp_utc') and timedelta(0) <= now-datetime.fromisoformat(row['timestamp_utc']) <= limit
+    current = {key: row if fresh(row) else None for key,row in latest.items()}
+    soil = [row for row in watermarks if fresh(row)]
+    warnings=evaluate_rules(db,config,current,soil)
     gap_since=_iso(datetime.now(timezone.utc)-timedelta(days=30))
     gaps=db.execute("SELECT COUNT(*) FROM gaps WHERE station_id=? AND gap_end_utc>=?",(sid,gap_since)).fetchone()[0]
     return {"station":station,"latest":latest,"latest_age_minutes":age,
-            "stale":age is None or age>int(config["collection"]["stale_after_minutes"]),
+            "stale":not any(current.values()),
             "balances":balances,"watermarks":watermarks,"warnings":warnings,
-            "interpretation":interpretation(warnings,balances),"thresholds":config["thresholds"],
+            "interpretation":interpretation(warnings,current,soil,config['thresholds']),"thresholds":config["thresholds"],
             "gaps_last_30_days":gaps,"generated_at":datetime.now(timezone.utc).isoformat()}
